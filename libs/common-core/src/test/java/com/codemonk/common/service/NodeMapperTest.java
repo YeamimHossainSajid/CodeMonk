@@ -7,8 +7,6 @@ import org.springframework.stereotype.Component;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-import java.util.List;
-
 public class NodeMapperTest {
 
     private NodeMapper mapper;
@@ -19,7 +17,7 @@ public class NodeMapperTest {
     }
 
     @Test
-    @DisplayName("toResponse should map node fields onto the NodeResponse DTO")
+    @DisplayName("toResponse should copy every CodeNode field 1:1")
     public void toResponse_shouldMapAllFields(){
         CodeNode node = new CodeNode(
                 "n-1",
@@ -32,18 +30,20 @@ public class NodeMapperTest {
 
         assertEquals("n-1", response.id());
         assertEquals("MyClass", response.label());
-        assertEquals("com.example.MyClass", response.properties());
-        assertEquals(List.of("CLASS", "repo-1"), response.tags());
+        assertEquals("CLASS", response.entityType());
+        assertEquals("com.example.MyClass", response.qualifiedName());
+        assertEquals("repo-1", response.repositoryId());
     }
 
     @Test
-    @DisplayName("toDomain should map NodeResponse fields onto the CodeNode entity")
+    @DisplayName("toDomain should copy every NodeResponse field 1:1")
     public void toDomain_shouldMapAllFields(){
         NodeResponse response = new NodeResponse(
                 "n-2",
                 "SomeInterface",
+                "INTERFACE",
                 "com.example.SomeInterface",
-                List.of("INTERFACE", "repo-2"));
+                "repo-2");
 
         CodeNode node = mapper.toDomain(response);
 
@@ -55,8 +55,8 @@ public class NodeMapperTest {
     }
 
     @Test
-    @DisplayName("toResponse then toDomain round-trip should preserve all values")
-    public void roundTrip_toResponseThenToDomain() {
+    @DisplayName("CodeNode -> NodeResponse -> CodeNode should be an identity")
+    public void roundTrip_fromDomain() {
         CodeNode original = new CodeNode(
                 "n-3",
                 "Util",
@@ -70,13 +70,14 @@ public class NodeMapperTest {
     }
 
     @Test
-    @DisplayName("toDomain then toResponse round-trip should preserve all values")
-    public void roundTrip_toDomainThenToResponse() {
+    @DisplayName("NodeResponse -> CodeNode -> NodeResponse should be an identity")
+    public void roundTrip_fromResponse() {
         NodeResponse original = new NodeResponse(
                 "n-4",
                 "Repo",
+                "CLASS",
                 "com.example.Repo",
-                List.of("CLASS", "repo-4"));
+                "repo-4");
 
         NodeResponse result = mapper.toResponse(mapper.toDomain(original));
 
@@ -84,28 +85,27 @@ public class NodeMapperTest {
     }
 
     @Test
-    @DisplayName("toResponse should omit blank entityType and repositoryId from tags")
-    public void toResponse_shouldOmitBlankTagValues() {
-        NodeResponse response = mapper.toResponse(new CodeNode("n-5", "Util", "", "", ""));
+    @DisplayName("Blank fields should survive the round trip")
+    public void roundTrip_withBlankFields() {
+        CodeNode original = new CodeNode("n-5", "Util", "", "", "");
 
-        assertEquals(List.of(), response.tags());
+        NodeResponse response = mapper.toResponse(original);
+
+        assertEquals("", response.entityType());
+        assertEquals("", response.qualifiedName());
+        assertEquals("", response.repositoryId());
+        assertEquals(original, mapper.toDomain(response));
     }
 
     @Test
-    @DisplayName("toResponse should keep tag positions when entityType is blank")
-    public void toResponse_shouldKeepRepositoryIdPosition() {
-        NodeResponse response = mapper.toResponse(new CodeNode("n-6", "Util", "", "com.example.Util", "repo-6"));
+    @DisplayName("Tag-like strings must not be reinterpreted as entityType/repositoryId")
+    public void toDomain_shouldNotReinterpretValues() {
+        CodeNode node = mapper.toDomain(
+                new NodeResponse("n", "L", "api", "data", "repo"));
 
-        assertEquals(List.of("", "repo-6"), response.tags());
-    }
-
-    @Test
-    @DisplayName("toDomain should tolerate a response without tags")
-    public void toDomain_shouldTolerateMissingTags() {
-        CodeNode node = mapper.toDomain(new NodeResponse("n-7", "Util", "com.example.Util", List.of()));
-
-        assertEquals("", node.entityType());
-        assertEquals("", node.repositoryId());
+        assertEquals("api", node.entityType());
+        assertEquals("data", node.qualifiedName());
+        assertEquals("repo", node.repositoryId());
     }
 
     @Test
