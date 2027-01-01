@@ -5,14 +5,15 @@ import org.springframework.boot.testcontainers.service.connection.ServiceConnect
 import org.springframework.context.annotation.Bean;
 import org.testcontainers.containers.GenericContainer;
 import org.testcontainers.containers.KafkaContainer;
+import org.testcontainers.containers.PostgreSQLContainer;
 import org.testcontainers.containers.wait.strategy.Wait;
 import org.testcontainers.utility.DockerImageName;
 
 /**
  * Reusable Testcontainers definitions for integration tests.
  *
- * <p>Import it into a Spring Boot test to get a Redis Stack container whose connection
- * details are applied to {@code spring.data.redis.*} automatically:
+ * <p>Import it into a Spring Boot test to get Redis, Kafka, or PostgreSQL (pgvector) containers
+ * whose connection details are applied automatically:
  *
  * <pre>{@code
  * @SpringBootTest
@@ -42,6 +43,10 @@ public class TestcontainersConfig {
     public static final DockerImageName KAFKA_IMAGE =
             DockerImageName.parse("confluentinc/cp-kafka:7.6.0");
 
+    public static final DockerImageName POSTGRES_IMAGE =
+            DockerImageName.parse("pgvector/pgvector:pg16")
+                    .asCompatibleSubstituteFor("postgres");
+
     /**
      * Creates a new, not yet started, Kafka container in KRaft mode.
      */
@@ -60,6 +65,13 @@ public class TestcontainersConfig {
     }
 
     /**
+     * Creates a new, not yet started, PostgreSQL 16 container with pgvector.
+     */
+    public static PostgreSQLContainer<?> postgresContainer() {
+        return new PostgreSQLContainer<>(POSTGRES_IMAGE);
+    }
+
+    /**
      * The name is required because Spring Boot 3.3 only matches the plain {@code redis} image to Redis connection details.
      */
     @Bean
@@ -75,5 +87,14 @@ public class TestcontainersConfig {
     @ServiceConnection(name = "kafka")
     KafkaContainer kafkaContainerBean() {
         return kafkaContainer();
+    }
+
+    /**
+     * Exposes the PostgreSQL pgvector container to Spring Boot tests through {@code spring.datasource.*}.
+     */
+    @Bean
+    @ServiceConnection
+    PostgreSQLContainer<?> postgresContainerBean() {
+        return postgresContainer();
     }
 }
